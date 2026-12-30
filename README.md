@@ -29,6 +29,7 @@ Layout:
 - `src/map.js` (canvas view, pan/zoom, selection), `src/heat.js` (heat rendering), `src/tile-cache.js`.
 - `src/export-image.js`, `src/export-video.js`, `src/video-sinks.js` – PNG and animation export.
 - `src/controls.js`, `src/import.js` – settings panel and zip import; `src/worker.js` – import worker.
+- `src/recap.js` – year recap dialog (numbers come from `src/lib/recap.js`).
 - `src/style.css` – styles. `public/index.html` is the only hand-written file in `public/`; the rest is build output.
 
 Docker:

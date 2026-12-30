@@ -12,6 +12,7 @@ export function normType(raw) {
   if (/walk/.test(s)) return 'Walk';
   if (/hik/.test(s)) return 'Hike';
   if (/swim/.test(s)) return 'Swim';
+  if (/nordic|cross.?country.?ski/.test(s)) return 'XC Ski';
   if (/ski/.test(s)) return 'Ski';
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

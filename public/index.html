@@ -30,6 +30,8 @@
         <div class="hint" id="upstat"></div>
 
         <div id="cfg" style="display: none">
+          <div class="btns"><button class="p" id="recapbtn">Year recap</button></div>
+
           <h2>Activities</h2>
           <div class="chips" id="types"></div>
           <div class="chips" id="years" style="margin-top: 8px"></div>
@@ -163,6 +165,14 @@
         </div>
       </main>
     </div>
+    <dialog id="recap" aria-labelledby="recaptitle">
+      <header>
+        <h2 id="recaptitle">Year recap</h2>
+        <select id="recapyear" aria-label="Year"></select>
+        <button id="recapclose">Close</button>
+      </header>
+      <div id="recapbody"></div>
+    </dialog>
     <script type="module" src="app.js"></script>
   </body>
 </html>

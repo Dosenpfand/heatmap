@@ -1,4 +1,5 @@
-const R_EARTH = 6371008.8;
+import { haversine } from './geo.js';
+
 /** Elevation changes below this (meters) are treated as GPS/barometer noise. */
 const ELEV_NOISE_M = 3;
 /** Below this speed (m/s) a point-to-point step does not count as moving time. */
@@ -26,12 +27,7 @@ export function segmentStats(lon, lat, ele, t) {
   let dist = 0;
   let time = 0;
   for (let i = 1; i < lon.length; i++) {
-    const p1 = (lat[i - 1] * Math.PI) / 180;
-    const p2 = (lat[i] * Math.PI) / 180;
-    const dp = p2 - p1;
-    const dl = ((lon[i] - lon[i - 1]) * Math.PI) / 180;
-    const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-    const d = 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(a)));
+    const d = haversine(lon[i - 1], lat[i - 1], lon[i], lat[i]);
     dist += d;
     if (t) {
       const dt = t[i] - t[i - 1];

@@ -67,6 +67,16 @@ test('import, render, persist and export', async ({ page }) => {
   await expect(page.locator('#count')).toHaveText('26 of 40 activities');
   await page.locator('.chip', { hasText: 'Ride' }).click();
 
+  // year recap: the newest year, compared with the one before
+  await page.locator('#recapbtn').click();
+  await expect(page.locator('#recapyear')).toHaveValue('2022');
+  await expect(page.locator('#recap .card h3')).toHaveText(['Cycling', 'Running']);
+  await expect(page.locator('#recap')).toContainText('Farthest from home');
+  await page.locator('#recapyear').selectOption('2020');
+  await expect(page.locator('#recap')).toContainText('2020 compared with all of 2019');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#recap')).toBeHidden();
+
   // PNG export of a selected area
   await page.locator('#selbtn').click();
   await expect(page.locator('#selhint')).toContainText('Selection →');

@@ -5,6 +5,7 @@ import { initVideoExport } from './export-video.js';
 import { initImport, showEmptyState } from './import.js';
 import { readData } from './lib/store.js';
 import { initMap, updateExportUI } from './map.js';
+import { initRecap, refreshRecap } from './recap.js';
 import { setData } from './state.js';
 
 let controlsReady = false;
@@ -17,6 +18,7 @@ async function showData() {
     controlsReady = true;
     setupControls();
   }
+  refreshRecap();
   ui.cfg.style.display = '';
   ui.loading.remove();
 }
@@ -25,6 +27,7 @@ async function main() {
   initMap();
   initImageExport();
   initVideoExport();
+  initRecap();
   initImport(showData);
   updateExportUI();
 

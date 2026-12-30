@@ -14,6 +14,10 @@ test('normType normalizes sport names', () => {
     hiking: 'Hike',
     swimming: 'Swim',
     'Alpine Ski': 'Ski',
+    'Backcountry Ski': 'Ski',
+    'Nordic Ski': 'XC Ski',
+    NordicSki: 'XC Ski',
+    cross_country_skiing: 'XC Ski',
     kayaking: 'Kayaking',
   };
   for (const [input, expected] of Object.entries(cases)) assert.equal(normType(input), expected, input);

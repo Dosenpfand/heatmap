@@ -215,6 +215,193 @@ button:disabled {
   margin: 6px 0;
 }
 
+#recap {
+  width: min(1120px, calc(100vw - 24px));
+  height: calc(100dvh - 24px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#recap[open] {
+  display: flex;
+  flex-direction: column;
+}
+#recap::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+#recap header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+#recap header h2 {
+  all: unset;
+  flex: 1;
+  font-size: 18px;
+  font-weight: 700;
+}
+#recap header select {
+  width: auto;
+  padding: 7px;
+}
+#recapbody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 20px 24px;
+}
+#recap h3 {
+  font-size: 15px;
+  margin: 24px 0 10px;
+}
+#recap .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+#recap .tile,
+#recap .card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+#recap .tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--dim);
+  font-size: 12px;
+}
+#recap .tile strong {
+  color: var(--fg);
+  font-size: 24px;
+  line-height: 1.2;
+}
+#recap .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+#recap .card h3 {
+  margin: 0 0 6px;
+}
+#recap table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#recap th,
+#recap td {
+  padding: 4px 0 4px 8px;
+  text-align: right;
+  font-weight: 400;
+  color: var(--dim);
+  white-space: nowrap;
+}
+#recap th:first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+#recap tbody tr {
+  border-top: 1px solid var(--line);
+}
+#recap td.cur {
+  color: var(--fg);
+  font-weight: 600;
+}
+#recap .legend {
+  display: flex;
+  gap: 12px;
+  color: var(--dim);
+  font-size: 12px;
+}
+#recap .legend span:first-child {
+  flex: 1;
+}
+#recap .key::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 5px;
+}
+#recap .months {
+  display: flex;
+  margin-top: 8px;
+}
+#recap .month {
+  position: relative;
+  flex: 1;
+  text-align: center;
+  color: var(--dim);
+  font-size: 11px;
+}
+#recap .bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 90px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+#recap .bars i {
+  width: 32%;
+  max-width: 12px;
+  border-radius: 4px 4px 0 0;
+}
+#recap .prev::before,
+#recap i.prev {
+  background: #6b7488;
+}
+#recap .cur::before,
+#recap i.cur {
+  background: var(--acc);
+}
+#recap .tip {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 6px 9px;
+  background: #1a1e29;
+  color: var(--fg);
+  border: 1px solid #3a4258;
+  border-radius: 6px;
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#recap .tip b {
+  display: block;
+}
+#recap .month:hover .tip,
+#recap .month:focus-visible .tip {
+  display: block;
+}
+#recap .month:nth-child(-n + 2) .tip {
+  left: 0;
+  transform: none;
+}
+#recap .month:nth-child(n + 11) .tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
 @media (max-width: 700px) {
   #app {
     flex-direction: column-reverse;

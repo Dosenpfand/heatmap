@@ -28,6 +28,13 @@ export const ui = {
   upbtn: button('upbtn'),
   upfile: input('upfile'),
   upstat: div('upstat'),
+  // year recap
+  recapbtn: button('recapbtn'),
+  recap: get('recap', HTMLDialogElement),
+  recapyear: select('recapyear'),
+  recapclose: button('recapclose'),
+  recapbody: div('recapbody'),
+  // filters
   types: div('types'),
   years: div('years'),
   // look

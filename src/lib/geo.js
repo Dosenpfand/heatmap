@@ -9,6 +9,26 @@ export const mercY = (/** @type {number} */ lat) => {
   return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
 };
 
+/** Inverse projection, back to degrees. */
+export const unmercX = (/** @type {number} */ x) => x * 360 - 180;
+export const unmercY = (/** @type {number} */ y) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+const R_EARTH = 6371008.8;
+
+/** Great-circle distance in meters. */
+export function haversine(
+  /** @type {number} */ lon1,
+  /** @type {number} */ lat1,
+  /** @type {number} */ lon2,
+  /** @type {number} */ lat2,
+) {
+  const p1 = (lat1 * Math.PI) / 180;
+  const p2 = (lat2 * Math.PI) / 180;
+  const dl = ((lon2 - lon1) * Math.PI) / 180;
+  const a = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 /**
  * Ramer–Douglas–Peucker line simplification.
  * @param {ArrayLike<number>} lon
