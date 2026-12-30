@@ -4,7 +4,7 @@ import { initImageExport } from './export-image.js';
 import { initVideoExport } from './export-video.js';
 import { initImport, showEmptyState } from './import.js';
 import { readData } from './lib/store.js';
-import { initMap, updateExportUI } from './map.js';
+import { initMap } from './map.js';
 import { initRecap, refreshRecap } from './recap.js';
 import { setData } from './state.js';
 
@@ -29,7 +29,6 @@ async function main() {
   initVideoExport();
   initRecap();
   initImport(showData);
-  updateExportUI();
 
   const stored = await readData().catch(() => undefined);
   if (stored) {

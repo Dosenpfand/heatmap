@@ -15,7 +15,9 @@ test('build produces a dataset from a zip of GPX files', async () => {
     'other/3.gpx': gpx(line(5)),
   });
   const progress = [];
-  const { meta, pts } = decodeDataset(await build(zip, (i, n) => progress.push([i, n])));
+  const { buf, skipped } = await build(zip, (i, n) => progress.push([i, n]));
+  const { meta, pts } = decodeDataset(buf);
+  assert.equal(skipped, 1, 'the unreadable .fit; a file without GPS points is fine');
   assert.deepEqual(meta.types.slice(0, 2), ['Run', 'Ride']);
   assert.equal(meta.tracks.length, 2);
   const [type, year, offset, count, minX, minY, maxX, maxY] = meta.tracks[0];
@@ -38,4 +40,15 @@ test('build rejects archives without activities', async () => {
 
 test('build rejects archives without GPS data', async () => {
   await assert.rejects(build(makeZip({ 'activities/1.gpx': gpx([]) })), /none contained GPS/);
+});
+
+test('build reads TCX files', async () => {
+  const points = line(3).map(
+    ([lon, lat]) =>
+      `<Trackpoint><Position><LatitudeDegrees>${lat}</LatitudeDegrees><LongitudeDegrees>${lon}</LongitudeDegrees></Position></Trackpoint>`,
+  );
+  const zip = makeZip({ 'activities/1.tcx': `<Activity Sport="Running"><Track>${points.join('')}</Track></Activity>` });
+  const { meta } = decodeDataset((await build(zip)).buf);
+  assert.deepEqual(meta.types, ['Run']);
+  assert.equal(meta.tracks.length, 1);
 });

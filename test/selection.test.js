@@ -20,3 +20,7 @@ test('fitRatio is a no-op for free ratio or no selection', () => {
   assert.equal(fitRatio(sel, 0), sel);
   assert.equal(fitRatio(null, 1), null);
 });
+
+test('exportSize never yields NaN for an empty selection', () => {
+  assert.deepEqual(exportSize({ x0: 1, y0: 1, x1: 1, y1: 1 }, 1000), [1000, 1]);
+});

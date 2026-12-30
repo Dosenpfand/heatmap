@@ -28,6 +28,7 @@ export const ui = {
   upbtn: button('upbtn'),
   upfile: input('upfile'),
   upstat: div('upstat'),
+  delbtn: button('delbtn'),
   // year recap
   recapbtn: button('recapbtn'),
   recap: get('recap', HTMLDialogElement),

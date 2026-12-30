@@ -1,5 +1,5 @@
 import { ui } from './dom.js';
-import { saveData } from './lib/store.js';
+import { deleteData, saveData } from './lib/store.js';
 import { setData, state } from './state.js';
 
 let busy = false;
@@ -34,8 +34,13 @@ function importZip(file, onLoaded) {
     try {
       setData(m.done);
       await onLoaded();
-      saveData(m.done);
-      report(`Loaded ${state.data.tracks.length} activities (stored in this browser only).`);
+      const stored = await saveData(m.done).then(
+        () => true,
+        () => false,
+      );
+      const where = stored ? 'stored in this browser only' : 'could not be stored, so a reload will lose them';
+      const skipped = m.skipped ? ` Skipped unreadable files: ${m.skipped}.` : '';
+      report(`Loaded ${state.stats.count} activities (${where}).${skipped}`);
     } catch (e) {
       report('Failed: ' + (e instanceof Error ? e.message : e));
     }
@@ -47,7 +52,17 @@ function importZip(file, onLoaded) {
   worker.postMessage(file);
 }
 
-/** Wires the file picker and drag & drop. */
+async function deleteStored() {
+  if (!confirm('Delete the activities stored in this browser?')) return;
+  try {
+    await deleteData();
+    location.reload();
+  } catch (e) {
+    report('Failed: ' + (e instanceof Error ? e.message : e));
+  }
+}
+
+/** Wires the file picker, drag & drop and the delete button. */
 export function initImport(/** @type {() => Promise<void>} */ onLoaded) {
   ui.upbtn.addEventListener('click', () => ui.upfile.click());
   ui.upfile.addEventListener('change', () => {
@@ -55,6 +70,7 @@ export function initImport(/** @type {() => Promise<void>} */ onLoaded) {
     if (file) importZip(file, onLoaded);
     ui.upfile.value = '';
   });
+  ui.delbtn.addEventListener('click', deleteStored);
   addEventListener('dragover', (e) => e.preventDefault());
   addEventListener('drop', (e) => {
     e.preventDefault();

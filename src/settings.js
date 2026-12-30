@@ -1,5 +1,6 @@
 import { ui } from './dom.js';
 import { exportSize as calcExportSize } from './lib/selection.js';
+import { providerHost } from './lib/tiles.js';
 import { scaleOf, state } from './state.js';
 
 /** @typedef {import('./heat.js').HeatOptions} HeatOptions */
@@ -9,16 +10,22 @@ export const BG = { dark: '#0b0d12', light: '#efece4' };
 export const isLight = () => ui.tlight.checked;
 export const background = () => (isLight() ? BG.light : BG.dark);
 
-/** Server-provided default API key; never shown in the UI. Overridden by the key field. */
-let defaultKey = '';
-export const setDefaultKey = (/** @type {string} */ k) => (defaultKey = k);
-export const hasDefaultKey = () => !!defaultKey;
+/** Server-provided default API key; not shown in the UI. Overridden by the key field, only sent to `host`. */
+let defaultKey = { key: '', host: '' };
+export const setDefaultKey = (/** @type {string} */ key, /** @type {string} */ host) => (defaultKey = { key, host });
+
+/** Committed values of the URL and key fields, so that half-typed ones are never requested. */
+let tiles = { url: '', key: '' };
+export const setTiles = (/** @type {string} */ url, /** @type {string} */ key) => (tiles = { url, key });
+
+const defaultKeyFor = (/** @type {string} */ url) => (providerHost(url) === defaultKey.host ? defaultKey.key : '');
+export const hasDefaultKey = () => !!defaultKeyFor(tiles.url);
 
 /** The tile URL template with the API key filled in, or '' if a key is required but missing. */
 export function tileTemplate() {
-  const url = ui.turl.value.trim();
+  const { url } = tiles;
   if (!url.includes('{key}')) return url;
-  const key = ui.tkey.value.trim() || defaultKey;
+  const key = tiles.key || defaultKeyFor(url);
   return key ? url.replace(/\{key\}/g, encodeURIComponent(key)) : '';
 }
 

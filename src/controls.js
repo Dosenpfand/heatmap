@@ -1,8 +1,8 @@
 import { ui, valueLabel } from './dom.js';
 import { CMAPS, cmapGradient, makeLUT } from './lib/colormap.js';
-import { PRESETS } from './lib/tiles.js';
-import { requestDraw, resize, scheduleRender } from './map.js';
-import { hasDefaultKey, setDefaultKey, tileTemplate } from './settings.js';
+import { PRESETS, providerHost } from './lib/tiles.js';
+import { requestDraw, scheduleRender } from './map.js';
+import { hasDefaultKey, setDefaultKey, setTiles, tileTemplate } from './settings.js';
 import { state, updateStats } from './state.js';
 
 const DEFAULT_CMAP = 'Inferno fire';
@@ -30,12 +30,15 @@ function chip(
   /** @type {string} */ label,
   /** @type {(on: boolean) => void} */ onChange,
 ) {
-  const c = document.createElement('span');
+  const c = document.createElement('button');
+  c.type = 'button';
   c.className = 'chip on';
+  c.ariaPressed = 'true';
   c.textContent = label;
   c.addEventListener('click', () => {
-    c.classList.toggle('on');
-    onChange(c.classList.contains('on'));
+    const on = c.classList.toggle('on');
+    c.ariaPressed = String(on);
+    onChange(on);
   });
   parent.appendChild(c);
 }
@@ -76,18 +79,19 @@ export function refreshChips() {
   state.shownYears.clear();
   /** @type {Map<number, number>} */
   const typeCounts = new Map();
-  /** @type {Map<number, number>} */
-  const yearCounts = new Map();
+  /** @type {Set<number>} */
+  const years = new Set();
   for (const t of tracks) {
+    if (!t.n) continue; // count activities, not their segments
     typeCounts.set(t.t, (typeCounts.get(t.t) ?? 0) + 1);
-    yearCounts.set(t.y, (yearCounts.get(t.y) ?? 0) + 1);
+    years.add(t.y);
   }
   const byCount = [...typeCounts].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   for (const [i, n] of byCount) {
     state.shownTypes.add(i);
-    chip(ui.types, `${types[i].replace('_', ' ')} · ${n}`, toggler(state.shownTypes, i));
+    chip(ui.types, `${types[i]} · ${n}`, toggler(state.shownTypes, i));
   }
-  for (const y of [...yearCounts.keys()].sort((a, b) => a - b)) {
+  for (const y of [...years].sort((a, b) => a - b)) {
     state.shownYears.add(y);
     chip(ui.years, String(y || '?'), toggler(state.shownYears, y));
   }
@@ -97,7 +101,6 @@ export function refreshChips() {
   state.view.cx = median(tracks.map((t) => (t.x0 + t.x1) / 2));
   state.view.cy = median(tracks.map((t) => (t.y0 + t.y1) / 2));
   state.view.z = 11;
-  resize();
   onFilterChange();
 }
 
@@ -105,7 +108,18 @@ function syncBaseUI() {
   ui.tbox.style.display = ui.base.value === 'none' ? 'none' : '';
   ui.keyrow.style.display = ui.turl.value.includes('{key}') ? '' : 'none';
   ui.tkey.placeholder = hasDefaultKey() ? 'optional override' : 'your key';
-  ui.status.textContent = ui.base.value !== 'none' && !tileTemplate() ? 'Enter an API key to show the basemap.' : '';
+  const missingKey = ui.base.value !== 'none' && ui.turl.value.includes('{key}') && !tileTemplate();
+  ui.status.textContent = missingKey ? 'Enter an API key to show the basemap.' : '';
+}
+
+/** Keys are stored per provider, so that one provider's key is never sent to another. */
+const keyPref = () => 'tileKey:' + providerHost(ui.turl.value.trim());
+
+/** Applies the basemap fields after one of them was changed. */
+function applyBasemap() {
+  setTiles(ui.turl.value.trim(), ui.tkey.value.trim());
+  syncBaseUI();
+  requestDraw();
 }
 
 function setColormap(/** @type {string} */ name) {
@@ -117,20 +131,25 @@ function setupBasemap() {
   ui.base.add(new Option('None (solid)', 'none'));
   PRESETS.forEach((p, i) => ui.base.add(new Option(p.name, 'p' + i)));
   ui.base.add(new Option('Custom URL…', 'custom'));
-  ui.tkey.value = prefs.get('tileKey');
   ui.turl.value = prefs.get('tileUrl');
   if (prefs.get('tileBase')) ui.base.value = prefs.get('tileBase');
   else {
     // First visit: default to CARTO Dark.
     ui.base.value = 'p0';
     ui.turl.value = PRESETS[0].url;
-    ui.tlight.checked = PRESETS[0].light;
   }
-  fetch('/config.json')
+  // older versions stored a single key: it belongs to the provider that was in use
+  const oldKey = prefs.get('tileKey');
+  if (oldKey) {
+    prefs.set(keyPref(), oldKey);
+    prefs.set('tileKey', '');
+  }
+  ui.tkey.value = prefs.get(keyPref());
+  fetch('config.json')
     .then((r) => r.json())
     .then((c) => {
       if (typeof c.defaultKey !== 'string' || !c.defaultKey) return;
-      setDefaultKey(c.defaultKey);
+      setDefaultKey(c.defaultKey, c.defaultKeyHost);
       syncBaseUI();
       requestDraw();
     })
@@ -147,18 +166,17 @@ function setupBasemap() {
     prefs.set('tileBase', ui.base.value);
     prefs.set('tileUrl', ui.turl.value);
     saveLight();
-    syncBaseUI();
-    requestDraw();
+    ui.tkey.value = prefs.get(keyPref());
+    applyBasemap();
   });
   ui.turl.addEventListener('change', () => {
     prefs.set('tileUrl', ui.turl.value);
-    syncBaseUI();
-    requestDraw();
+    ui.tkey.value = prefs.get(keyPref());
+    applyBasemap();
   });
-  ui.tkey.addEventListener('input', () => {
-    prefs.set('tileKey', ui.tkey.value);
-    syncBaseUI();
-    requestDraw();
+  ui.tkey.addEventListener('change', () => {
+    prefs.set(keyPref(), ui.tkey.value);
+    applyBasemap();
   });
   ui.showstats.checked = prefs.get('showStats') !== '0';
   ui.showstats.addEventListener('change', () => {
@@ -169,7 +187,7 @@ function setupBasemap() {
     saveLight();
     requestDraw();
   });
-  syncBaseUI();
+  applyBasemap();
 }
 
 /** One-time setup of the settings panel (called once data is first available). */

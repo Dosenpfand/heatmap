@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normType, parseGpx } from '../src/lib/activity.js';
+import { normType, parseGpx, parseTcx } from '../src/lib/activity.js';
 import { gpx } from './helpers.js';
 
 test('normType normalizes sport names', () => {
@@ -9,7 +9,9 @@ test('normType normalizes sport names', () => {
     running: 'Run',
     'Virtual Ride': 'Ride (virtual/e)',
     cycling: 'Ride',
-    9: 'Ride',
+    9: 'Run',
+    17: 'Ride (virtual/e)',
+    18: 'Ride (virtual/e)',
     Walk: 'Walk',
     hiking: 'Hike',
     swimming: 'Swim',
@@ -62,4 +64,31 @@ test('parseGpx reads elevation and per-point time', () => {
   assert.ok(Number.isNaN(seg.ele[2]));
   assert.equal(seg.t[1] - seg.t[0], 10);
   assert.ok(Number.isNaN(seg.t[2]));
+});
+
+test('parseGpx accepts any attribute order, quoting and spacing, and drops invalid positions', () => {
+  const txt = `<trkseg ><trkpt lon="2" lat="1"/><trkpt
+    lat='1.1' lon='2.1'><ele>5</ele></trkpt><trkpt lat="1.2" lon="2.2" ></trkpt><trkpt lat="" lon="3"/><trkpt lat="91" lon="3"/></trkseg>`;
+  const [seg] = parseGpx(txt).segs;
+  assert.deepEqual(seg.lat, [1, 1.1, 1.2]);
+  assert.deepEqual(seg.lon, [2, 2.1, 2.2]);
+  assert.equal(seg.ele[1], 5);
+});
+
+test('parseTcx reads sport, time and points across laps', () => {
+  const point = (sec, lat) =>
+    `<Trackpoint><Time>2020-01-01T00:00:0${sec}Z</Time><Position><LatitudeDegrees>${lat}</LatitudeDegrees>` +
+    `<LongitudeDegrees>-2</LongitudeDegrees></Position><AltitudeMeters>7.5</AltitudeMeters></Trackpoint>`;
+  const a = parseTcx(
+    `<Activity Sport="Biking"><Id>x</Id><Lap><Track>${point(0, 1)}<Trackpoint><Time>2020-01-01T00:00:01Z</Time></Trackpoint>` +
+      `${point(2, 1.0001)}</Track></Lap><Lap><Track>${point(3, 1.0002)}</Track></Lap></Activity>`,
+  );
+  assert.equal(a.type, 'Biking');
+  assert.equal(a.year, 2020);
+  assert.equal(a.ts, Date.UTC(2020, 0, 1) / 1000);
+  assert.equal(a.segs.length, 1);
+  assert.deepEqual(a.segs[0].lat, [1, 1.0001, 1.0002], 'points without a position are dropped');
+  assert.deepEqual(a.segs[0].lon, [-2, -2, -2]);
+  assert.equal(a.segs[0].ele[0], 7.5);
+  assert.equal(a.segs[0].t[1] - a.segs[0].t[0], 2);
 });

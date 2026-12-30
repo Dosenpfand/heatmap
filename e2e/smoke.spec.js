@@ -96,11 +96,18 @@ test('import, render, persist and export', async ({ page }) => {
   ]);
   expect(video.suggestedFilename()).toMatch(/^heatmap_\d+x\d+\.(webm|mp4)$/);
   expect((await readFile(await video.path())).length).toBeGreaterThan(1000);
+  await expect(page.locator('#vidbtn')).toHaveText('Export video');
+  await expect(page.locator('#exbtn')).toBeEnabled();
 
   // the data survives a reload
   await page.reload();
   await expect(page.locator('#count')).toHaveText('40 of 40 activities');
   await expect(page.locator('#loading')).toHaveCount(0);
+
+  // until it is deleted
+  page.on('dialog', (d) => d.accept());
+  await page.locator('#delbtn').click();
+  await expect(page.locator('#loadmsg')).toContainText('No data yet');
 });
 
 test('rejects a zip without activities', async ({ page }) => {
@@ -108,4 +115,48 @@ test('rejects a zip without activities', async ({ page }) => {
   const zip = Buffer.from(await makeZip({ 'readme.txt': 'x' }).arrayBuffer());
   await page.locator('#upfile').setInputFiles({ name: 'bad.zip', mimeType: 'application/zip', buffer: zip });
   await expect(page.locator('#loadmsg')).toContainText('Failed: No activities');
+});
+
+test('API keys are only sent complete and to their own provider', async ({ page }) => {
+  /** @type {URL[]} */
+  const requests = [];
+  await page.route(/^https:/, (route) => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    });
+  });
+  await page.goto('/');
+  await page
+    .locator('#upfile')
+    .setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: await sampleZip() });
+  await expect(page.locator('#count')).toHaveText('40 of 40 activities');
+
+  await page.locator('#tkey').pressSequentially('secret');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => requests.length).toBeGreaterThan(0);
+  expect(new Set(requests.map((u) => u.searchParams.get('key')))).toEqual(new Set(['secret']));
+
+  requests.length = 0;
+  await page.locator('#base').selectOption({ label: 'Stadia Alidade Smooth' });
+  await expect(page.locator('#tkey')).toHaveValue('');
+  await expect(page.locator('#status')).toContainText('Enter an API key');
+  expect(requests.filter((u) => u.hostname.endsWith('stadiamaps.com'))).toEqual([]);
+
+  await page.locator('#base').selectOption({ label: 'CARTO Light' });
+  await expect(page.locator('#tkey')).toHaveValue('secret');
+});
+
+test('the canvas matches its size on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/');
+  await page
+    .locator('#upfile')
+    .setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: await sampleZip() });
+  await expect(page.locator('#count')).toHaveText('40 of 40 activities');
+  await expect
+    .poll(() => page.locator('#view').evaluate((c) => Math.abs(c.height - c.clientHeight * devicePixelRatio)))
+    .toBeLessThan(1);
 });

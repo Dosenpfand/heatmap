@@ -4,5 +4,7 @@ services:
     ports:
       - '8080:8080'
     environment:
-      # Optional default basemap API key (hidden in the UI, overridable via the "API key" field).
+      # Optional default basemap API key (not shown in the UI, but public via /config.json; overridable via the "API key" field).
       DEFAULT_API_KEY: ${DEFAULT_API_KEY:-}
+      # Host the default key is for (default: basemaps.cartocdn.com).
+      DEFAULT_API_KEY_HOST: ${DEFAULT_API_KEY_HOST:-}

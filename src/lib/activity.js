@@ -6,9 +6,12 @@ import FitParser from 'fit-file-parser';
  */
 export function normType(raw) {
   const s = String(raw || 'other').toLowerCase();
+  // numeric types used in GPX files written by Strava
+  if (s === '9') return 'Run';
+  if (s === '17' || s === '18') return 'Ride (virtual/e)';
   if (/run/.test(s)) return 'Run';
   if (/virtual|ebike|e-bike/.test(s) && /ride|cycl/.test(s)) return 'Ride (virtual/e)';
-  if (/cycl|bik|ride|9$/.test(s)) return 'Ride';
+  if (/cycl|bik|ride/.test(s)) return 'Ride';
   if (/walk/.test(s)) return 'Walk';
   if (/hik/.test(s)) return 'Hike';
   if (/swim/.test(s)) return 'Swim';
@@ -57,38 +60,83 @@ export function splitGaps(s) {
   return out;
 }
 
+/** First capture group of `re` in `txt`, or ''. */
+const capture = (/** @type {string} */ txt, /** @type {RegExp} */ re) => txt.match(re)?.[1] ?? '';
+/** ISO date to seconds, NaN if invalid. */
+const seconds = (/** @type {string} */ iso) => Date.parse(iso) / 1000;
+const yearOf = (/** @type {number} */ ts) => (ts ? new Date(ts * 1000).getUTCFullYear() : 0);
+
+/** Appends a point unless its position is missing or invalid. */
+function addPoint(
+  /** @type {Segment} */ s,
+  /** @type {number} */ lon,
+  /** @type {number} */ lat,
+  /** @type {number} */ ele,
+  /** @type {number} */ t,
+) {
+  if (!(Math.abs(lat) < 90 && Math.abs(lon) <= 180)) return;
+  s.lon.push(lon);
+  s.lat.push(lat);
+  s.ele.push(ele);
+  s.t.push(t);
+}
+
 /**
  * @param {string} txt GPX document
  * @returns {Activity}
  */
 export function parseGpx(txt) {
   const type = txt.match(/<type>([^<]*)<\/type>/)?.[1];
-  const ts = Date.parse(txt.match(/<time>([^<]+)<\/time>/)?.[1] ?? '') / 1000 || 0;
-  const year = ts ? new Date(ts * 1000).getUTCFullYear() : 0;
+  const ts = seconds(capture(txt, /<time>([^<]+)<\/time>/)) || 0;
   /** @type {Segment[]} */
   const segs = [];
-  for (const seg of txt.split('<trkseg>').slice(1)) {
+  for (const seg of txt.split(/<trkseg\b[^>]*>/).slice(1)) {
     /** @type {Segment} */
     const s = { lon: [], lat: [], ele: [], t: [] };
-    for (const m of seg.matchAll(/<trkpt lat="([-\d.]+)" lon="([-\d.]+)"(?:[^>]*\/>|[^>]*>([\s\S]*?)<\/trkpt>)/g)) {
-      s.lat.push(+m[1]);
-      s.lon.push(+m[2]);
-      s.ele.push(m[3] ? parseFloat(m[3].match(/<ele>([^<]*)<\/ele>/)?.[1] ?? '') : NaN);
-      s.t.push(m[3] ? Date.parse(m[3].match(/<time>([^<]*)<\/time>/)?.[1] ?? '') / 1000 : NaN);
+    for (const [, attrs, body = ''] of seg.matchAll(/<trkpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/trkpt>)/g)) {
+      addPoint(
+        s,
+        parseFloat(capture(attrs, /\blon\s*=\s*["']([^"']*)/)),
+        parseFloat(capture(attrs, /\blat\s*=\s*["']([^"']*)/)),
+        parseFloat(capture(body, /<ele>([^<]*)<\/ele>/)),
+        seconds(capture(body, /<time>([^<]*)<\/time>/)),
+      );
     }
     segs.push(...splitGaps(s));
   }
-  return { type, year, ts, segs };
+  return { type, year: yearOf(ts), ts, segs };
+}
+
+/**
+ * @param {string} txt TCX document
+ * @returns {Activity}
+ */
+export function parseTcx(txt) {
+  const type = txt.match(/<Activity\b[^>]*\bSport\s*=\s*["']([^"']*)/)?.[1];
+  const ts = seconds(capture(txt, /<Time>([^<]+)<\/Time>/)) || 0;
+  // one segment across all laps: they continue where the previous one ended
+  /** @type {Segment} */
+  const s = { lon: [], lat: [], ele: [], t: [] };
+  for (const [, body] of txt.matchAll(/<Trackpoint\b[^>]*>([\s\S]*?)<\/Trackpoint>/g)) {
+    addPoint(
+      s,
+      parseFloat(capture(body, /<LongitudeDegrees>([^<]*)</)),
+      parseFloat(capture(body, /<LatitudeDegrees>([^<]*)</)),
+      parseFloat(capture(body, /<AltitudeMeters>([^<]*)</)),
+      seconds(capture(body, /<Time>([^<]*)</)),
+    );
+  }
+  return { type, year: yearOf(ts), ts, segs: splitGaps(s) };
 }
 
 /**
  * @param {ArrayBuffer} buf FIT file
- * @returns {Promise<Activity | null>}
+ * @returns {Promise<Activity>}
  */
 export function parseFit(buf) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     new FitParser({ mode: 'list', speedUnit: 'm/s' }).parse(buf, (err, data) => {
-      if (err || !data) return resolve(null);
+      if (err || !data) return reject(new Error(String(err || 'empty FIT file')));
       /** @type {number[]} */
       const lon = [];
       /** @type {number[]} */
@@ -108,8 +156,7 @@ export function parseFit(buf) {
       }
       const sport = data.sessions?.[0]?.sport ?? data.sports?.[0]?.sport;
       const type = sport == null ? undefined : String(sport);
-      const year = ts ? new Date(ts * 1000).getUTCFullYear() : 0;
-      resolve({ type, year, ts, segs: splitGaps({ lon, lat, ele, t }) });
+      resolve({ type, year: yearOf(ts), ts, segs: splitGaps({ lon, lat, ele, t }) });
     });
   });
 }

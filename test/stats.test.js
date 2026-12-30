@@ -47,6 +47,12 @@ test('timeline gives running totals', () => {
   assert.equal(at(1e9).dist, 7000);
 });
 
+test('timeline shows the same items throughout, even if the first activity has no distance', () => {
+  const at = timeline([tr(100, 0, 0, 0), tr(200, 0, 0, 0, 0), tr(300, 4000, 0, 0)]);
+  assert.equal(at(100).detailed, true);
+  assert.deepEqual([at(100).count, at(200).count, at(300).count], [1, 1, 2]);
+});
+
 test('formatDuration', () => {
   assert.equal(formatDuration(3900), '1 h 05 m');
   assert.equal(formatDuration(86400 * 2), '48 h');

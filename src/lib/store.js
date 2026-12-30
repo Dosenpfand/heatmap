@@ -35,14 +35,10 @@ async function withStore(mode, fn) {
   }
 }
 
-/** Persists the dataset; storage failures (quota, private mode) are ignored. */
-export async function saveData(/** @type {ArrayBuffer} */ buf) {
-  try {
-    await withStore('readwrite', (s) => s.put(buf, KEY));
-  } catch {
-    /* best effort */
-  }
-}
+/** Persists the dataset; rejects if storage is unavailable (quota, private mode). */
+export const saveData = (/** @type {ArrayBuffer} */ buf) => withStore('readwrite', (s) => s.put(buf, KEY));
+
+export const deleteData = () => withStore('readwrite', (s) => s.delete(KEY));
 
 /** @returns {Promise<ArrayBuffer | undefined>} */
 export const readData = () => withStore('readonly', (s) => s.get(KEY));

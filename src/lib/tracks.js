@@ -53,7 +53,7 @@ export function loadTracks(/** @type {ArrayBuffer} */ buf) {
     y0: mercY(y1 / COORD_SCALE),
     y1: mercY(y0 / COORD_SCALE),
   }));
-  return { types: meta.types, tracks, xs, ys };
+  return { types: meta.types.map((t) => t.replaceAll('_', ' ')), tracks, xs, ys };
 }
 
 /** Whether a track's bounding box intersects the rectangle grown by `margin`. */

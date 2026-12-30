@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { tilesForView, tileURL } from '../src/lib/tiles.js';
+import { providerHost, tilesForView, tileURL } from '../src/lib/tiles.js';
 
 test('tileURL fills placeholders and wraps x', () => {
   assert.equal(tileURL('https://{s}.t/{z}/{x}/{y}{r}.png', 2, 5, 1), 'https://c.t/2/1/1@2x.png');
@@ -21,14 +21,15 @@ test('tilesForView covers the viewport', () => {
   assert.ok(minX <= 0 && maxX >= W && minY <= 0 && maxY >= H);
 });
 
-test('tilesForView clamps y to the world and sharp mode goes deeper', () => {
+test('tilesForView clamps y to the world and sharp mode uses the native tile resolution', () => {
   const S = 256 * 2 ** 3;
   const all = tilesForView('{z}/{x}/{y}', 0.5, 0, S, 400, 400, false);
   assert.ok(all.every((t) => !t.url.includes('/-')));
   const zoom = (l) => +l[0].url.split('/')[0];
   const sharp = tilesForView('{z}/{x}/{y}', 0.5, 0.5, S, 400, 400, true);
   const soft = tilesForView('{z}/{x}/{y}', 0.5, 0.5, S, 400, 400, false);
-  assert.ok(zoom(sharp) < zoom(soft) + 1 && zoom(sharp) !== undefined);
+  assert.equal(sharp[0].ts, 256);
+  assert.equal(zoom(soft), zoom(sharp) + 1);
 });
 
 test('presets are well-formed', async () => {
@@ -39,4 +40,11 @@ test('presets are well-formed', async () => {
     assert.equal(typeof p.light, 'boolean');
     assert.equal(p.needsKey, p.url.includes('{key}'));
   }
+});
+
+test('providerHost identifies providers', () => {
+  assert.equal(providerHost('https://{s}.basemaps.cartocdn.com/{z}/{x}/{y}.png?key={key}'), 'basemaps.cartocdn.com');
+  assert.equal(providerHost('https://tiles.stadiamaps.com/{z}'), 'stadiamaps.com');
+  assert.equal(providerHost('https://evilstadiamaps.com/{z}'), 'evilstadiamaps.com');
+  assert.equal(providerHost('https://'), '');
 });

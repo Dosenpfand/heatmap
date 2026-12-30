@@ -20,15 +20,16 @@ let drawReq = 0;
 
 /* ---------- rendering ---------- */
 
-export function resize() {
+function resize() {
   viewport.dpr = window.devicePixelRatio || 1;
   const r = cv.getBoundingClientRect();
   viewport.w = r.width;
   viewport.h = r.height;
-  cv.width = Math.round(viewport.w * viewport.dpr);
-  cv.height = Math.round(viewport.h * viewport.dpr);
   scheduleRender(0);
 }
+
+/** Canvas bitmap size for the current viewport. @returns {[number, number]} */
+const bitmapSize = () => [Math.round(viewport.w * viewport.dpr), Math.round(viewport.h * viewport.dpr)];
 
 /** Re-renders the heat layer after `delay` ms (debounced) and repaints right away. */
 export function scheduleRender(delay = 120) {
@@ -38,11 +39,12 @@ export function scheduleRender(delay = 120) {
 }
 
 function doRender() {
-  if (!state.data.tracks.length) return;
+  const [W, H] = bitmapSize();
+  if (!state.data.tracks.length || !W || !H) return;
   const canvas = heat ? heat.canvas : document.createElement('canvas');
   const S = scaleOf(view.z);
   const { dpr } = viewport;
-  const cam = { W: cv.width, H: cv.height, cx: view.cx, cy: view.cy, S: S * dpr, k: dpr };
+  const cam = { W, H, cx: view.cx, cy: view.cy, S: S * dpr, k: dpr };
   renderHeat(canvas, cam, heatOptions(), state.data, visibleTracks());
   heat = { canvas, cx: view.cx, cy: view.cy, S };
   requestDraw();
@@ -94,6 +96,12 @@ function updateAttribution(/** @type {string} */ base) {
 function draw() {
   updateExportUI();
   const { w: W, h: H, dpr } = viewport;
+  // resizing clears the canvas, so only do it right before repainting
+  const [bw, bh] = bitmapSize();
+  if (cv.width !== bw || cv.height !== bh) {
+    cv.width = bw;
+    cv.height = bh;
+  }
   const base = activeBase();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = background();
@@ -197,9 +205,10 @@ function hit(/** @type {number} */ x, /** @type {number} */ y) {
   return null;
 }
 
-/** Enables/disables the export button and updates the selection hint. */
+/** Enables/disables the export buttons and updates the selection hint. */
 export function updateExportUI() {
-  ui.exbtn.disabled = false;
+  ui.exbtn.disabled = !!state.exporting;
+  ui.vidbtn.disabled = state.exporting === 'image'; // cancels while exporting a video
   const [w, h] = exportSize();
   const info = `${w} × ${h} px (${((w * h) / 1e6).toFixed(1)} MP)`;
   ui.selhint.textContent = state.sel
@@ -288,13 +297,15 @@ function newSelection(
 /**
  * @typedef {(
  *   | {kind: 'pan', sx: number, sy: number, cx: number, cy: number}
- *   | {kind: 'new', a: [number, number]}
+ *   | {kind: 'new', a: [number, number], sel0: Rect | null}
  *   | {kind: 'move', start: [number, number], sel0: Rect}
  *   | {kind: 'resize', h: string, start: [number, number], sel0: Rect}
  * )} Drag
  */
 let drag = /** @type {Drag | null} */ (null);
 let spaceDown = false;
+/** Screen positions of the pressed pointers (several when pinching). @type {Map<number, [number, number]>} */
+const pointers = new Map();
 
 const idleCursor = () => (state.mode === 'select' ? 'crosshair' : 'grab');
 
@@ -304,9 +315,36 @@ function local(/** @type {MouseEvent} */ e) {
   return [e.clientX - r.left, e.clientY - r.top];
 }
 
+/** Center and finger distance of a pinch. */
+function pinch() {
+  const [a, b] = [...pointers.values()];
+  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, dist: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+}
+
+/** Changes the zoom level such that world point (wx, wy) ends up at screen point (x, y). */
+function zoomTo(
+  /** @type {number} */ z,
+  /** @type {[number, number]} */ [wx, wy],
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+) {
+  view.z = Math.max(2, Math.min(21, z));
+  const S = scaleOf(view.z);
+  view.cx = wx - (x - viewport.w / 2) / S;
+  view.cy = wy - (y - viewport.h / 2) / S;
+  scheduleRender();
+}
+
 function onPointerDown(/** @type {PointerEvent} */ e) {
   cv.setPointerCapture(e.pointerId);
   const [x, y] = local(e);
+  pointers.set(e.pointerId, [x, y]);
+  if (pointers.size > 1) {
+    // a second finger turns the gesture into a pinch: undo what the first one did to the selection
+    if (drag && drag.kind !== 'pan') changeSelection(drag.sel0);
+    drag = null;
+    return;
+  }
   const panning = state.mode === 'pan' || spaceDown || e.button === 1 || e.button === 2;
   if (!panning) {
     const h = hit(x, y);
@@ -315,8 +353,8 @@ function onPointerDown(/** @type {PointerEvent} */ e) {
       return;
     }
     const [wx, wy] = s2w(x, y);
+    drag = { kind: 'new', a: [wx, wy], sel0: state.sel };
     state.sel = { x0: wx, y0: wy, x1: wx, y1: wy };
-    drag = { kind: 'new', a: [wx, wy] };
     return;
   }
   drag = { kind: 'pan', sx: x, sy: y, cx: view.cx, cy: view.cy };
@@ -325,6 +363,13 @@ function onPointerDown(/** @type {PointerEvent} */ e) {
 
 function onPointerMove(/** @type {PointerEvent} */ e) {
   const [x, y] = local(e);
+  if (pointers.size > 1) {
+    const from = pinch();
+    pointers.set(e.pointerId, [x, y]);
+    const to = pinch();
+    zoomTo(view.z + Math.log2(to.dist / from.dist), s2w(from.x, from.y), to.x, to.y);
+    return;
+  }
   if (!drag) {
     if (state.mode === 'select' && !spaceDown) {
       const h = hit(x, y);
@@ -354,9 +399,10 @@ function onPointerMove(/** @type {PointerEvent} */ e) {
   updateExportUI();
 }
 
-function onPointerUp() {
+function onPointerUp(/** @type {PointerEvent} */ e) {
+  pointers.delete(e.pointerId);
   const { sel } = state;
-  if (drag?.kind === 'new' && sel && (sel.x1 - sel.x0) * scaleOf(view.z) < 8) state.sel = null;
+  if (drag?.kind === 'new' && sel && Math.min(sel.x1 - sel.x0, sel.y1 - sel.y0) * scaleOf(view.z) < 8) state.sel = null;
   drag = null;
   cv.style.cursor = idleCursor();
   updateExportUI();
@@ -366,12 +412,7 @@ function onPointerUp() {
 function onWheel(/** @type {WheelEvent} */ e) {
   e.preventDefault();
   const [x, y] = local(e);
-  const [wx, wy] = s2w(x, y);
-  view.z = Math.max(2, Math.min(21, view.z - e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)));
-  const S = scaleOf(view.z);
-  view.cx = wx - (x - viewport.w / 2) / S;
-  view.cy = wy - (y - viewport.h / 2) / S;
-  scheduleRender();
+  zoomTo(view.z - e.deltaY * (e.ctrlKey ? 0.01 : 0.0018), s2w(x, y), x, y);
 }
 
 /** Wires up the canvas, selection buttons and window events. */
@@ -379,10 +420,12 @@ export function initMap() {
   cv.addEventListener('pointerdown', onPointerDown);
   cv.addEventListener('pointermove', onPointerMove);
   cv.addEventListener('pointerup', onPointerUp);
+  cv.addEventListener('pointercancel', onPointerUp);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('wheel', onWheel, { passive: false });
   addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && !(e.target instanceof HTMLInputElement)) {
+    // leave Space to form fields and to controls focused by keyboard (but not to a button that was just clicked)
+    if (e.code === 'Space' && !(e.target instanceof Element && e.target.matches('input, select, :focus-visible'))) {
       spaceDown = true;
       cv.style.cursor = 'grab';
       e.preventDefault();
@@ -395,7 +438,8 @@ export function initMap() {
       cv.style.cursor = idleCursor();
     }
   });
-  addEventListener('resize', resize);
+  addEventListener('resize', resize); // devicePixelRatio may change without the canvas changing size
+  new ResizeObserver(resize).observe(cv);
 
   ui.selbtn.addEventListener('click', () => {
     if (state.mode === 'select') return setMode('pan');

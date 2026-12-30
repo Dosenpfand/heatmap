@@ -6,7 +6,7 @@
   "description": "Browser-based heatmap generator for activity exports",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "build": "esbuild src/app.js src/worker.js src/style.css --bundle --format=esm --minify --outdir=public",

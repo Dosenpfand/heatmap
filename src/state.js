@@ -14,6 +14,7 @@ import { loadTracks } from './lib/tracks.js';
  *   viewport: {w: number, h: number, dpr: number},
  *   sel: Rect | null,
  *   mode: 'pan' | 'select',
+ *   exporting: '' | 'image' | 'video',
  *   lut: Uint32Array,
  *   stats: import('./lib/stats.js').Stats,
  * }}
@@ -26,6 +27,7 @@ export const state = {
   viewport: { w: 0, h: 0, dpr: 1 },
   sel: null,
   mode: 'pan',
+  exporting: '',
   lut: new Uint32Array(256),
   stats: sumStats([]),
 };

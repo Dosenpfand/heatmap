@@ -114,8 +114,8 @@ export function tileURL(template, z, x, y) {
  * @param {number} S px per world unit
  * @param {number} W view size in px
  * @param {number} H
- * @param {boolean} sharp
- * @param sharp pick one zoom level deeper (for exports)
+ * @param {boolean} sharp match the tiles' native resolution to the output px (for exports) instead of
+ *   preferring a deeper zoom level (for the preview, where a css px can be several device px)
  * @returns {{url: string, px: number, py: number, ts: number}[]} ts = tile size in px
  */
 export function tilesForView(template, cx, cy, S, W, H, sharp) {
@@ -157,18 +157,27 @@ const PROVIDERS = /** @type {[string, [string, string][]][]} */ ([
 ]);
 
 /**
+ * Identifies who serves a tile URL template: the known provider's host suffix, else the host name; '' if invalid.
+ * @param {string} template
+ */
+export function providerHost(template) {
+  let host = '';
+  try {
+    host = new URL(template.replaceAll('{s}', 'a')).hostname;
+  } catch {
+    // incomplete custom URL
+  }
+  return PROVIDERS.find(([h]) => host === h || host.endsWith('.' + h))?.[0] ?? host;
+}
+
+/**
  * Attribution segments for a tile URL template: the provider (if known, else its host) plus OpenStreetMap.
  * @param {string} template
  * @returns {{text: string, href?: string}[]}
  */
 export function attributionParts(template) {
-  let host = '';
-  try {
-    host = new URL(template.replace(/\{s\}/g, 'a')).hostname;
-  } catch {
-    // custom/invalid URL: OSM only
-  }
-  const known = PROVIDERS.find(([h]) => host === h || host.endsWith('.' + h));
+  const host = providerHost(template);
+  const known = PROVIDERS.find(([h]) => h === host);
   const isOsm = host === 'tile.openstreetmap.org' || host.endsWith('.openstreetmap.org');
   const parts = /** @type {{text: string, href?: string}[]} */ ([]);
   if (known) for (const [text, href] of known[1]) parts.push({ text, href });

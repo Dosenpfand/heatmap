@@ -31,6 +31,6 @@ export function exportSize(sel, longSide) {
   if (!sel) return [0, 0];
   const w = sel.x1 - sel.x0;
   const h = sel.y1 - sel.y0;
-  const short = (/** @type {number} */ v) => Math.max(1, Math.round((longSide * v) / Math.max(w, h)));
+  const short = (/** @type {number} */ v) => Math.round((longSide * v) / Math.max(w, h)) || 1;
   return w >= h ? [longSide, short(h)] : [short(w), longSide];
 }

@@ -51,35 +51,46 @@ export function segmentStats(lon, lat, ele, t) {
   return { dist, gain, time };
 }
 
+/** @typedef {{n: number, d: number, g: number, s: number, ts: number}} TrackStats */
+
+/** Adds one track to running totals; `days` collects the distinct days seen so far. */
+function add(/** @type {Stats} */ out, /** @type {Set<number>} */ days, /** @type {TrackStats} */ t) {
+  if (!t.n) return;
+  out.count++;
+  out.dist += t.d;
+  out.gain += t.g;
+  out.time += t.s;
+  if (t.d > 0) out.detailed = true;
+  if (t.ts > 0) days.add(Math.floor(t.ts / 86400));
+  out.days = days.size;
+}
+
 /**
  * Aggregates tracks. A track carries stats only if it is the first segment of its activity (`n`).
- * @param {Iterable<{n: number, d: number, g: number, s: number, ts: number}>} tracks
+ * @param {Iterable<TrackStats>} tracks
  * @returns {Stats}
  */
 export function sumStats(tracks) {
   const out = { count: 0, dist: 0, gain: 0, time: 0, days: 0, detailed: false };
   const days = new Set();
-  for (const t of tracks) {
-    if (!t.n) continue;
-    out.count++;
-    out.dist += t.d;
-    out.gain += t.g;
-    out.time += t.s;
-    if (t.d > 0) out.detailed = true;
-    if (t.ts > 0) days.add(Math.floor(t.ts / 86400));
-  }
-  out.days = days.size;
+  for (const t of tracks) add(out, days, t);
   return out;
 }
 
 /**
  * Running totals over tracks sorted by time, for animations.
- * @param {{n: number, d: number, g: number, s: number, ts: number}[]} sorted ascending by `ts`
+ * @param {TrackStats[]} sorted ascending by `ts`
  * @returns {(ts: number) => Stats} totals of everything that started at or before `ts`
  */
 export function timeline(sorted) {
-  const empty = { ...sumStats([]), detailed: sumStats(sorted).detailed };
-  const prefix = sorted.map((_, i) => sumStats(sorted.slice(0, i + 1)));
+  // `detailed` describes the data as a whole, so that the displayed items do not change along the way
+  const cur = { ...sumStats([]), detailed: sumStats(sorted).detailed };
+  const days = new Set();
+  const totals = [{ ...cur }];
+  for (const t of sorted) {
+    add(cur, days, t);
+    totals.push({ ...cur });
+  }
   return (ts) => {
     let lo = 0;
     let hi = sorted.length;
@@ -88,7 +99,7 @@ export function timeline(sorted) {
       if (sorted[mid].ts <= ts) lo = mid + 1;
       else hi = mid;
     }
-    return lo ? prefix[lo - 1] : { ...empty };
+    return totals[lo];
   };
 }
 
