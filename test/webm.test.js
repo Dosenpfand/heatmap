@@ -10,7 +10,7 @@ test('uint is big endian with minimum width', () => {
 
 test('element encodes id, 8-byte size and payload', () => {
   assert.deepEqual(
-    [...element(0x1a45dfa3, new Uint8Array([7, 8]))],
+    element(0x1a45dfa3, new Uint8Array([7, 8])).flatMap((c) => [...c]),
     [0x1a, 0x45, 0xdf, 0xa3, 1, 0, 0, 0, 0, 0, 0, 2, 7, 8],
   );
 });

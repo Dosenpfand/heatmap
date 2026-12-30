@@ -57,14 +57,18 @@ export const server = createServer(async (req, res) => {
     return;
   }
   const file = resolvePath(req.url ?? '/');
-  const isFile =
-    file &&
-    (await stat(file).then(
-      (s) => s.isFile(),
-      () => false,
-    ));
-  if (!isFile) {
+  const info = file && (await stat(file).catch(() => null));
+  if (!info || !info.isFile()) {
     res.writeHead(404).end('Not found');
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-cache'); // always revalidate
+  res.setHeader('Vary', 'Accept-Encoding');
+  // weak, as it is shared by the plain and the compressed response
+  const etag = `W/"${info.size}-${info.mtimeMs}"`;
+  res.setHeader('ETag', etag);
+  if (req.headers['if-none-match']?.split(/\s*,\s*/).includes(etag)) {
+    res.writeHead(304).end();
     return;
   }
   const type = MIME[extname(file)];
@@ -72,8 +76,6 @@ export const server = createServer(async (req, res) => {
   const gzip = type && acceptsGzip(req.headers['accept-encoding']);
   res.writeHead(200, {
     'Content-Type': type ?? 'application/octet-stream',
-    'Cache-Control': 'no-cache',
-    Vary: 'Accept-Encoding',
     ...(gzip && { 'Content-Encoding': 'gzip' }),
   });
   try {

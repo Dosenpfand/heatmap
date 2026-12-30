@@ -171,7 +171,8 @@ export function providerHost(template) {
 }
 
 /**
- * Attribution segments for a tile URL template: the provider (if known, else its host) plus OpenStreetMap.
+ * Attribution segments for a tile URL template: the provider (if known, else its host) plus OpenStreetMap,
+ * unless it is plain imagery.
  * @param {string} template
  * @returns {{text: string, href?: string}[]}
  */
@@ -182,7 +183,9 @@ export function attributionParts(template) {
   const parts = /** @type {{text: string, href?: string}[]} */ ([]);
   if (known) for (const [text, href] of known[1]) parts.push({ text, href });
   else if (host && !isOsm) parts.push({ text: `Tiles: ${host}` });
-  parts.push({ text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' });
+  // satellite imagery is the one kind of basemap not made from OpenStreetMap data
+  if (!template.includes('/World_Imagery/'))
+    parts.push({ text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' });
   return parts;
 }
 

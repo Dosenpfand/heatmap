@@ -218,6 +218,10 @@ export function setupControls() {
     const v = +ui.durn.value;
     if (v >= 5 && v <= 120) ui.dur.value = String(v);
   });
+  ui.durn.addEventListener('change', () => {
+    const v = +ui.durn.value || +ui.dur.value;
+    ui.durn.value = String(Math.max(+ui.durn.min, Math.min(+ui.durn.max, v)));
+  });
 
   setupBasemap();
   refreshChips();

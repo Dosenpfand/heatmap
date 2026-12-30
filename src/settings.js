@@ -8,6 +8,12 @@ import { scaleOf, state } from './state.js';
 export const BG = { dark: '#0b0d12', light: '#efece4' };
 
 export const isLight = () => ui.tlight.checked;
+/** Title, subtitle and theme of an export. @returns {{title: string, sub: string, light: boolean}} */
+export const exportCaption = () => ({
+  title: ui.title.value.trim(),
+  sub: ui.subtitle.value.trim(),
+  light: isLight(),
+});
 export const background = () => (isLight() ? BG.light : BG.dark);
 
 /** Server-provided default API key; not shown in the UI. Overridden by the key field, only sent to `host`. */

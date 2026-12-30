@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { Readable } from 'node:stream';
@@ -7,8 +8,10 @@ import { acceptsGzip, resolvePath, server } from '../server.js';
 
 let base;
 before(async () => {
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  base = `http://127.0.0.1:${port}`;
 });
 after(() => server.close());
 
@@ -65,4 +68,12 @@ test('compresses text files on request', async () => {
   assert.equal(plain.headers.get('content-encoding'), null);
   assert.equal(zipped.headers.get('vary'), 'Accept-Encoding');
   assert.equal(await zipped.text(), await plain.text());
+});
+
+test('answers 304 for unchanged files', async () => {
+  const etag = (await fetch(`${base}/`)).headers.get('etag');
+  const get = (value) => fetch(`${base}/`, { headers: { 'if-none-match': value } });
+  assert.equal((await get(etag)).status, 304);
+  assert.equal((await get(`"x", ${etag}`)).status, 304);
+  assert.equal((await get('"x"')).status, 200);
 });

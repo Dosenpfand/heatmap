@@ -124,7 +124,8 @@ function draw() {
     const oy = (heat.cy - view.cy) * S + H / 2 - (H / 2) * r;
     ctx.drawImage(heat.canvas, ox, oy, W * r, H * r);
   }
-  if (ui.showstats.checked) drawStats(ctx, W, H, state.stats, { fs: Math.max(11, Math.min(15, W / 28)) });
+  if (ui.showstats.checked)
+    drawStats(ctx, W, H, state.stats, { light: isLight(), fs: Math.max(11, Math.min(15, W / 28)) });
   updateAttribution(base);
   drawSelection();
 }
@@ -207,8 +208,9 @@ function hit(/** @type {number} */ x, /** @type {number} */ y) {
 
 /** Enables/disables the export buttons and updates the selection hint. */
 export function updateExportUI() {
-  ui.exbtn.disabled = !!state.exporting;
-  ui.vidbtn.disabled = state.exporting === 'image'; // cancels while exporting a video
+  // the button of the running export cancels it
+  ui.exbtn.disabled = state.exporting === 'video';
+  ui.vidbtn.disabled = state.exporting === 'image';
   const [w, h] = exportSize();
   const info = `${w} × ${h} px (${((w * h) / 1e6).toFixed(1)} MP)`;
   ui.selhint.textContent = state.sel

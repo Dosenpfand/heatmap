@@ -48,7 +48,7 @@ test('import, render, persist and export', async ({ page }) => {
   // the heat layer is drawn
   await expect
     .poll(() =>
-      page.locator('#view').evaluate((c) => {
+      page.locator('#view').evaluate((/** @type {HTMLCanvasElement} */ c) => {
         const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(
           0,
           0,
@@ -157,6 +157,29 @@ test('the canvas matches its size on a phone', async ({ page }) => {
     .setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: await sampleZip() });
   await expect(page.locator('#count')).toHaveText('40 of 40 activities');
   await expect
-    .poll(() => page.locator('#view').evaluate((c) => Math.abs(c.height - c.clientHeight * devicePixelRatio)))
+    .poll(() =>
+      page
+        .locator('#view')
+        .evaluate((/** @type {HTMLCanvasElement} */ c) => Math.abs(c.height - c.clientHeight * devicePixelRatio)),
+    )
     .toBeLessThan(1);
+});
+
+test('a PNG export waiting for a tile can be cancelled', async ({ page }) => {
+  await page.route(/^https:/, () => {}); // never answers
+  await page.goto('/');
+  await page
+    .locator('#upfile')
+    .setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: await sampleZip() });
+  await expect(page.locator('#count')).toHaveText('40 of 40 activities');
+  await page.locator('#base').selectOption({ label: 'Esri Satellite (no key)' });
+  await page.locator('#px').selectOption('2000');
+  await page.locator('#exbtn').click();
+  await expect(page.locator('#status')).toContainText('Loading map tiles');
+  await expect(page.locator('#vidbtn')).toBeDisabled();
+  await expect(page.locator('#exbtn')).toHaveText('Cancel');
+  await page.locator('#exbtn').click();
+  await expect(page.locator('#status')).toHaveText('Cancelled.');
+  await expect(page.locator('#exbtn')).toHaveText('Export PNG');
+  await expect(page.locator('#vidbtn')).toBeEnabled();
 });

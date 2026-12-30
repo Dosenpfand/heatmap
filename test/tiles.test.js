@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { providerHost, tilesForView, tileURL } from '../src/lib/tiles.js';
+import { attributionFor, PRESETS, providerHost, tilesForView, tileURL } from '../src/lib/tiles.js';
 
 test('tileURL fills placeholders and wraps x', () => {
   assert.equal(tileURL('https://{s}.t/{z}/{x}/{y}{r}.png', 2, 5, 1), 'https://c.t/2/1/1@2x.png');
@@ -32,8 +32,7 @@ test('tilesForView clamps y to the world and sharp mode uses the native tile res
   assert.equal(zoom(soft), zoom(sharp) + 1);
 });
 
-test('presets are well-formed', async () => {
-  const { PRESETS } = await import('../src/lib/tiles.js');
+test('presets are well-formed', () => {
   assert.ok(PRESETS.length > 0);
   for (const p of PRESETS) {
     assert.equal(typeof p.name, 'string');
@@ -47,4 +46,11 @@ test('providerHost identifies providers', () => {
   assert.equal(providerHost('https://tiles.stadiamaps.com/{z}'), 'stadiamaps.com');
   assert.equal(providerHost('https://evilstadiamaps.com/{z}'), 'evilstadiamaps.com');
   assert.equal(providerHost('https://'), '');
+});
+
+test('attributionFor credits OpenStreetMap except for satellite imagery', () => {
+  const url = (name) => PRESETS.find((p) => p.name.startsWith(name)).url;
+  assert.equal(attributionFor(url('CARTO Dark')), '© CARTO | © OpenStreetMap contributors');
+  assert.equal(attributionFor(url('Esri')), 'Imagery © Esri, Maxar, Earthstar Geographics');
+  assert.equal(attributionFor(url('OpenStreetMap')), '© OpenStreetMap contributors');
 });

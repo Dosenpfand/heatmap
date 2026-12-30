@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normType, parseGpx, parseTcx } from '../src/lib/activity.js';
+import { normType, parseGpx, parseTcx, splitGaps } from '../src/lib/activity.js';
 import { gpx } from './helpers.js';
 
 test('normType normalizes sport names', () => {
@@ -91,4 +91,24 @@ test('parseTcx reads sport, time and points across laps', () => {
   assert.deepEqual(a.segs[0].lon, [-2, -2, -2]);
   assert.equal(a.segs[0].ele[0], 7.5);
   assert.equal(a.segs[0].t[1] - a.segs[0].t[0], 2);
+});
+
+test('parseGpx prefers the time of the first point over the metadata', () => {
+  const doc = (time) =>
+    `<metadata><time>2024-01-01T00:00:00Z</time></metadata><trkseg><trkpt lat="1" lon="2">${time}</trkpt></trkseg>`;
+  assert.equal(parseGpx(doc('<time>2019-06-01T00:00:00Z</time>')).year, 2019);
+  assert.equal(parseGpx(doc('')).year, 2024);
+});
+
+test('splitGaps cuts at the antimeridian', () => {
+  const lon = [179.8, 179.9, -179.9, -179.8];
+  const nan = lon.map(() => NaN);
+  const segs = splitGaps({ lon, lat: [0, 0, 0, 0], ele: nan, t: nan });
+  assert.deepEqual(
+    segs.map((s) => s.lon),
+    [
+      [179.8, 179.9],
+      [-179.9, -179.8],
+    ],
+  );
 });

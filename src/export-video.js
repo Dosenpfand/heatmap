@@ -1,11 +1,11 @@
 import { ui, setStatus } from './dom.js';
+import { initExportButton } from './export-button.js';
 import { create2d, download, drawAttribution, drawStats, drawTitle, sleep } from './export-common.js';
 import { applyGlow, beginAccumulation, colorize, strokeTrack, worldMargin } from './heat.js';
-import { updateExportUI } from './map.js';
 import { inRect } from './lib/tracks.js';
 import { sumStats, timeline } from './lib/stats.js';
 import { tilesForView } from './lib/tiles.js';
-import { activeBase, background, exportHeatOptions, exportRegion, isLight } from './settings.js';
+import { activeBase, background, exportCaption, exportHeatOptions, exportRegion } from './settings.js';
 import { scaleOf, state, visibleTracks } from './state.js';
 import { drawTiles, loadTiles, missingTiles } from './tile-cache.js';
 import { makeRecorderSink, makeWebCodecsSink } from './video-sinks.js';
@@ -15,9 +15,6 @@ const pad = (/** @type {number} */ n, /** @type {number} */ w) => String(n).padS
 const isoDate = (/** @type {number} */ ts) => new Date(ts * 1000).toISOString().slice(0, 10);
 const even = (/** @type {number} */ v) => Math.max(2, Math.round(v / 2) * 2);
 
-/** Cancels the running export. @type {AbortController | null} */
-let running = null;
-
 /** Draws the date and activity counter at the bottom right. */
 function drawDateCounter(
   /** @type {CanvasRenderingContext2D} */ g,
@@ -26,13 +23,14 @@ function drawDateCounter(
   /** @type {number} */ ts,
   /** @type {number} */ count,
   /** @type {number} */ total,
+  /** @type {boolean} */ light,
 ) {
   const fs = Math.min(PW, PH) * 0.035;
   const m = PW * 0.04;
   g.font = `600 ${fs}px ${MONO}`;
   g.textAlign = 'right';
   g.textBaseline = 'alphabetic';
-  g.fillStyle = isLight() ? '#111' : '#fff';
+  g.fillStyle = light ? '#111' : '#fff';
   g.letterSpacing = `${fs * 0.05}px`;
   g.fillText(isoDate(ts), PW - m, PH - m * 0.8);
   g.globalAlpha = 0.6;
@@ -44,7 +42,13 @@ function drawDateCounter(
 }
 
 async function exportVideo(/** @type {AbortSignal} */ signal) {
-  const { data } = state; // captured, as an import may replace it while exporting
+  if (!window.MediaRecorder) return setStatus('MediaRecorder not supported in this browser.');
+  // everything is captured up front, as it may change while exporting
+  const { data } = state;
+  const caption = exportCaption();
+  const dim = +ui.dim.value;
+  const showDate = ui.adate.checked;
+  const highlight = ui.ahl.checked;
   const R = exportRegion();
   const selW = R.x1 - R.x0;
   const selH = R.y1 - R.y0;
@@ -95,7 +99,7 @@ async function exportVideo(/** @type {AbortSignal} */ signal) {
       signal,
     );
     missing = missingTiles(entries);
-    bgc.globalAlpha = +ui.dim.value;
+    bgc.globalAlpha = dim;
     drawTiles(bgc, list, entries, 0.6);
     bgc.globalAlpha = 1;
   }
@@ -107,8 +111,6 @@ async function exportVideo(/** @type {AbortSignal} */ signal) {
 
   const sink = (await makeWebCodecsSink(PW, PH, fps)) ?? makeRecorderSink(out, PW, PH, fps);
 
-  const showDate = ui.adate.checked;
-  const highlight = ui.ahl.checked;
   const hl = Math.max(2, Math.min(Math.round(fps * 0.8), Math.round((10 * nFrames) / tracks.length)));
   const total = nFrames + hold;
   let drawn = 0;
@@ -143,10 +145,12 @@ async function exportVideo(/** @type {AbortSignal} */ signal) {
           strokeTrack(g, data, tracks[i], cam);
         }
       }
-      if (showStats && drawn) drawStats(g, PW, PH, statsAt(tracks[drawn - 1].ts), { ref: totals });
-      drawTitle(g, PW, PH);
-      if (useBase) drawAttribution(g, base, PW, PH);
-      if (showDate && drawn) drawDateCounter(g, PW, PH, tracks[drawn - 1].ts, drawnActivities.size, activityCount);
+      if (showStats && drawn)
+        drawStats(g, PW, PH, statsAt(tracks[drawn - 1].ts), { light: caption.light, ref: totals });
+      drawTitle(g, PW, PH, caption);
+      if (useBase) drawAttribution(g, base, PW, PH, caption.light);
+      if (showDate && drawn)
+        drawDateCounter(g, PW, PH, tracks[drawn - 1].ts, drawnActivities.size, activityCount, caption.light);
       await sink.frame(out, f);
       setStatus(
         `Encoding frame ${pad(f + 1, String(total).length)}/${total}…${sink.realtime ? ' (real time, keep this tab visible)' : ''}`,
@@ -166,30 +170,6 @@ async function exportVideo(/** @type {AbortSignal} */ signal) {
   );
 }
 
-async function onVideoButton() {
-  if (running) return running.abort();
-  if (!window.MediaRecorder) return setStatus('MediaRecorder not supported in this browser.');
-  running = new AbortController();
-  const { signal } = running;
-  state.exporting = 'video';
-  ui.vidbtn.textContent = 'Cancel';
-  updateExportUI();
-  try {
-    await exportVideo(signal);
-  } catch (err) {
-    if (signal.aborted) setStatus('Cancelled.');
-    else {
-      console.error(err);
-      setStatus('Video export failed: ' + (err instanceof Error ? err.message : err));
-    }
-  } finally {
-    running = null;
-    state.exporting = '';
-    ui.vidbtn.textContent = 'Export video';
-    updateExportUI();
-  }
-}
-
 export function initVideoExport() {
-  ui.vidbtn.addEventListener('click', onVideoButton);
+  initExportButton(ui.vidbtn, 'video', exportVideo);
 }

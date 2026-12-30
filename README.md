@@ -14,7 +14,7 @@ so it is safe to host for many people at once.
 | `npm run build`     | Bundle `src/app.js`, `src/worker.js`, `src/style.css` to `public/` (esbuild) |
 | `npm start`         | Serve `public/`                                                              |
 | `npm test`          | Unit tests (`node:test`, no extra dependencies)                              |
-| `npm run typecheck` | `tsc` over the JSDoc-typed sources (strict `checkJs`)                        |
+| `npm run typecheck` | `tsc` over the JSDoc-typed sources (strict `checkJs`) and tests              |
 | `npm run test:e2e`  | Browser smoke test (Playwright; first run `npx playwright install chromium`) |
 | `npm run lint`      | ESLint                                                                       |
 | `npm run format`    | Prettier (`format:check` to verify)                                          |
@@ -27,7 +27,7 @@ Layout:
 - `src/app.js` – entry point; wires the modules below together.
 - `src/state.js`, `src/settings.js`, `src/dom.js` – app state, values derived from the controls, typed element refs.
 - `src/map.js` (canvas view, pan/zoom, selection), `src/heat.js` (heat rendering), `src/tile-cache.js`.
-- `src/export-image.js`, `src/export-video.js`, `src/video-sinks.js` – PNG and animation export.
+- `src/export-image.js`, `src/export-video.js`, `src/export-button.js`, `src/video-sinks.js` – PNG and animation export.
 - `src/controls.js`, `src/import.js` – settings panel and zip import; `src/worker.js` – import worker.
 - `src/recap.js` – year recap dialog (numbers come from `src/lib/recap.js`).
 - `src/style.css` – styles. `public/index.html` is the only hand-written file in `public/`; the rest is build output.

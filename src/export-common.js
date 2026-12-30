@@ -1,7 +1,5 @@
-import { ui } from './dom.js';
 import { statItems } from './lib/stats.js';
 import { attributionFor } from './lib/tiles.js';
-import { isLight } from './settings.js';
 
 export const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -28,13 +26,11 @@ export function drawTitle(
   /** @type {CanvasRenderingContext2D} */ g,
   /** @type {number} */ PW,
   /** @type {number} */ PH,
+  /** @type {{title: string, sub: string, light: boolean}} */ { title, sub, light },
 ) {
-  const title = ui.title.value.trim();
-  const sub = ui.subtitle.value.trim();
   if (!title && !sub) return;
   const m = PW * 0.05;
   const fs = Math.min(PW, PH) * 0.05;
-  const light = isLight();
   const grad = g.createLinearGradient(0, PH - fs * 5, 0, PH);
   grad.addColorStop(0, 'rgba(0,0,0,0)');
   grad.addColorStop(1, light ? 'rgba(239,236,228,.85)' : 'rgba(0,0,0,.75)');
@@ -65,6 +61,7 @@ export function drawAttribution(
   /** @type {string} */ template,
   /** @type {number} */ PW,
   /** @type {number} */ PH,
+  /** @type {boolean} */ light,
 ) {
   const fs = Math.max(10, Math.min(PW, PH) * 0.012);
   const pad = fs * 0.4;
@@ -75,7 +72,6 @@ export function drawAttribution(
   g.textAlign = 'right';
   g.textBaseline = 'alphabetic';
   const w = g.measureText(text).width;
-  const light = isLight();
   g.fillStyle = light ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.55)';
   g.fillRect(PW - w - pad * 2, PH - fs - pad * 1.5, w + pad * 2, fs + pad * 1.5);
   g.fillStyle = light ? '#333' : '#ddd';
@@ -90,12 +86,11 @@ export function drawAttribution(
  * @param {number} W
  * @param {number} H
  * @param {import('./lib/stats.js').Stats} stats
- * @param {{fs?: number, ref?: import('./lib/stats.js').Stats}} [opts] fs: value font size in px
+ * @param {{light: boolean, fs?: number, ref?: import('./lib/stats.js').Stats}} opts fs: value font size in px
  */
-export function drawStats(g, W, H, stats, { fs = Math.min(W, H) * 0.032, ref = stats } = {}) {
+export function drawStats(g, W, H, stats, { light, fs = Math.min(W, H) * 0.032, ref = stats }) {
   const items = statItems(stats);
   const widest = statItems(ref);
-  const light = isLight();
   const m = Math.max(10, Math.min(W, H) * 0.03);
   const gap = fs * 1.6;
   const valueFont = `700 ${fs}px system-ui, sans-serif`;

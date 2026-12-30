@@ -19,7 +19,7 @@ test('loadTracks projects points and bounding boxes', () => {
 });
 
 test('inRect honours the margin', () => {
-  const t = { t: 0, y: 0, o: 0, c: 0, ts: 0, x0: 0.4, x1: 0.5, y0: 0.4, y1: 0.5 };
+  const t = { t: 0, y: 0, o: 0, c: 0, ts: 0, n: 1, d: 0, g: 0, s: 0, x0: 0.4, x1: 0.5, y0: 0.4, y1: 0.5 };
   assert.ok(inRect(t, 0.45, 0.45, 0.9, 0.9, 0));
   assert.ok(!inRect(t, 0.6, 0.6, 0.9, 0.9, 0));
   assert.ok(inRect(t, 0.6, 0.6, 0.9, 0.9, 0.11));

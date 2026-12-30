@@ -31,7 +31,8 @@ const GAP_S = 60;
 const GAP_DIST_M = 100;
 
 /**
- * Splits segments where the recorder was paused and resumed elsewhere, so no straight line is drawn across the gap.
+ * Splits segments where the recorder was paused and resumed elsewhere, so no straight line is drawn across the gap,
+ * and at the antimeridian, where it would span the whole map.
  * @param {Segment} s
  * @returns {Segment[]}
  */
@@ -50,10 +51,15 @@ export function splitGaps(s) {
     from = to;
   };
   for (let i = 1; i < s.lon.length; i++) {
+    const dLon = s.lon[i] - s.lon[i - 1];
+    if (Math.abs(dLon) > 180) {
+      cut(i);
+      continue;
+    }
     const dt = s.t[i] - s.t[i - 1];
     if (!(dt > GAP_S)) continue;
     const dy = (s.lat[i] - s.lat[i - 1]) * 111320;
-    const dx = (s.lon[i] - s.lon[i - 1]) * 111320 * Math.cos((s.lat[i] * Math.PI) / 180);
+    const dx = dLon * 111320 * Math.cos((s.lat[i] * Math.PI) / 180);
     if (Math.hypot(dx, dy) > GAP_DIST_M) cut(i);
   }
   cut(s.lon.length);
@@ -87,7 +93,9 @@ function addPoint(
  */
 export function parseGpx(txt) {
   const type = txt.match(/<type>([^<]*)<\/type>/)?.[1];
-  const ts = seconds(capture(txt, /<time>([^<]+)<\/time>/)) || 0;
+  // prefer the first point's time: the one in the metadata can be the export date
+  const time = /<time>([^<]+)<\/time>/;
+  const ts = seconds(capture(txt.slice(txt.indexOf('<trkpt')), time)) || seconds(capture(txt, time)) || 0;
   /** @type {Segment[]} */
   const segs = [];
   for (const seg of txt.split(/<trkseg\b[^>]*>/).slice(1)) {
